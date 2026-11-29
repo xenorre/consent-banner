@@ -1,0 +1,37 @@
+{
+  "name": "consent-banner",
+  "version": "0.1.0",
+  "description": "Framework-agnostic consent banner with opt-in integrations and accessible preferences.",
+  "type": "module",
+  "license": "MIT",
+  "exports": {
+    ".": {
+      "types": "./src/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./google-tag-manager": {
+      "types": "./src/google-tag-manager.d.ts",
+      "default": "./src/google-tag-manager.js"
+    },
+    "./style.css": {
+      "types": "./src/style.d.ts",
+      "default": "./src/style.css"
+    }
+  },
+  "files": [
+    "src",
+    "docs",
+    "examples"
+  ],
+  "sideEffects": [
+    "**/*.css"
+  ],
+  "scripts": {
+    "demo": "node test/server.mjs",
+    "test": "node --test test/decision.test.mjs",
+    "test:browser": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1"
+  }
+}

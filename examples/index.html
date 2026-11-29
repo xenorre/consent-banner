@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Consent Banner Demo</title>
+<link rel="stylesheet" href="../src/style.css">
+<link rel="stylesheet" href="./demo.css">
+<main>
+  <header>
+    <h1>Consent Banner</h1>
+    <p>Try the first layer, individual settings and withdrawal. The example services run locally.</p>
+  </header>
+
+  <form class="controls" action="./">
+    <label>Layout
+      <select name="variant">
+        <option value="bar">Bottom bar</option>
+        <option value="card">Corner card</option>
+        <option value="inline">Inline</option>
+      </select>
+    </label>
+    <label>Theme
+      <select name="theme">
+        <option value="light">Light</option>
+        <option value="dark">Dark</option>
+        <option value="auto">System</option>
+      </select>
+    </label>
+    <label>Banner language
+      <select name="locale">
+        <option value="en">English</option>
+        <option value="pl">Polski</option>
+      </select>
+    </label>
+    <button type="submit">Apply</button>
+  </form>
+  <div id="inline-slot"></div>
+
+  <section class="panel" aria-labelledby="services">
+    <h2 id="services">Optional services</h2>
+    <dl>
+      <div><dt>Analytics</dt><dd id="analytics-state">Off</dd></div>
+      <div><dt>Embedded media</dt><dd id="media-state">Off</dd></div>
+    </dl>
+    <div id="media"></div>
+  </section>
+
+  <section class="panel" id="demo-policy" tabindex="-1">
+    <h2>Demo cookie policy</h2>
+    <p>Your browser stores the choice locally for up to 180 days. Allowing analytics requests a static test file from this site. Allowing embedded media loads a same-origin iframe. The example sends no information to external vendors.</p>
+  </section>
+
+  <footer>
+    <button type="button" aria-haspopup="dialog" data-consent-settings>Cookie settings</button>
+    <button type="button" id="reset">Reset demo choice</button>
+  </footer>
+</main>
+<script type="module" src="./demo.js"></script>
+</html>
