@@ -45,7 +45,7 @@ export interface ConsentConfig<Id extends string = string> {
   storageKey?: string;
   maxAgeDays?: number;
   locale?: string;
-  variant?: "bar" | "card" | "inline";
+  variant?: "modal" | "bar" | "card" | "inline";
   theme?: "auto" | "light" | "dark";
   messages?: Partial<ConsentMessages>;
   mount?: HTMLElement;

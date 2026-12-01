@@ -26,7 +26,7 @@ const consent = initConsentBanner({
   storageKey: 'my-site:consent',
   policyUrl: '/cookies/',
   locale: 'en',
-  variant: 'bar',
+  variant: 'modal',
   theme: 'auto',
   categories: [{
     id: 'analytics',
@@ -48,6 +48,8 @@ if (consent.hasConsent('analytics')) {
 In Astro, import the CSS in the global layout and put the initializer inside a client `<script>`. In React or Next.js, initialize in a persistent client component after mount and return `() => consent.destroy()` for teardown. Keep any third-party script that requires a page reload on withdrawal in the persistent app shell. Imports are safe in SSR.
 
 For plain HTML, self-host the entire `src/` directory so its relative imports resolve. Load `/vendor/consent-banner/style.css` with a stylesheet link and import `initConsentBanner` from `/vendor/consent-banner/index.js` inside a `type="module"` application script. The [browser demo](examples/index.html) uses this pattern and requires no build.
+
+In modal mode, the policy route stays accessible before a choice. Use a dedicated policy URL, or a fragment-only URL such as `#cookie-policy` for a policy section on the current page.
 
 Add the following button anywhere you already surface the privacy policy. The banner also provides a persistent settings button after a choice.
 
@@ -93,7 +95,7 @@ With custom GA4 settings, provide `cookiePaths` and `cookieDomains` for cleanup 
 | `maxAgeDays` | Defaults to 180 for consent and refusal. Applies from the time of the decision. |
 | `locale` | Defaults to the page's `lang`, or English if absent. Built-in messages use Polish for `pl` and English otherwise. Supply all UI messages for other languages. |
 | `messages` | Override UI copy, including `summary`, `accept`, `reject` and `necessaryDescription`. Keep the actions explicit. |
-| `variant` | `bar` is a centered bottom bar, `card` a corner card and `inline` an in-flow first layer. |
+| `variant` | `modal` (default) requires a choice before interacting with the page. `bar` is a centered bottom bar, `card` a corner card and `inline` an in-flow first layer. |
 | `theme` | System preference by default. Choose `light` or `dark` to match your site. |
 | `mount` | Defaults to `document.body`. For `inline`, pass a connected container near the main content so the initial choices are easy to find. |
 | `onDecision` | Receives each explicit action, the effective decision and whether it was persisted. Use it to connect an evidence record if your deployment calls for one. |
@@ -117,21 +119,21 @@ Apply CSS custom properties to `[data-consent-banner]` or define them on an ance
 }
 ```
 
-Other tokens include `--cb-surface`, `--cb-text`, `--cb-muted`, `--cb-border`, `--cb-action`, `--cb-hover`, `--cb-backdrop`, `--cb-card-width`, `--cb-shadow` and `--cb-z-index`. Verify focus visibility and the prominence of both actions after applying a site's CSS.
+Other tokens include `--cb-surface`, `--cb-text`, `--cb-muted`, `--cb-border`, `--cb-action`, `--cb-hover`, `--cb-backdrop`, `--cb-card-width`, `--cb-modal-width`, `--cb-modal-section`, `--cb-decision`, `--cb-decision-text`, `--cb-shadow` and `--cb-z-index`. Verify focus visibility and the prominence of both actions after applying a site's CSS.
 
 ### Adopt from the original sites
 
 | Site | Initial configuration |
 | --- | --- |
-| Deezby | `bar`, language from the current route, privacy link to the cookies section. Map your site colors to the CSS tokens. |
-| Objechane | `bar`, `pl`, link to `/cookies/`, map your raised surface and border tokens. |
-| eZwierzak | `bar`, `pl`, the site's existing localized cookies URL, map your ink, surface and line tokens. |
+| Deezby | `modal`, language from the current route, privacy link to the cookies section. Map your site colors to the CSS tokens. |
+| Objechane | `modal`, `pl`, link to `/cookies/`, map your raised surface and border tokens. |
+| eZwierzak | `modal`, `pl`, the site's existing localized cookies URL, map your ink, surface and line tokens. |
 
 Use one analytics purpose and the GA4/GTM adapter while the existing analytics feature flag is enabled. Mount it in place of the site's previous component, and move custom analytics events behind `hasConsent('analytics')`. Use a fresh key for the new schema so the first choice is based on the current implementation and disclosures.
 
 ## Demo and checks
 
-Use Node.js 22 or newer. Run `npm run demo` from a checkout, then open `http://127.0.0.1:4173`. The demo includes all three variants, both languages and separate analytics and embedded-media choices.
+Use Node.js 22 or newer. Run `npm run demo` from a checkout, then open `http://127.0.0.1:4173`. The demo includes all four variants, both languages and separate analytics and embedded-media choices.
 
 ```sh
 npm ci

@@ -1,8 +1,7 @@
 import { initConsentBanner } from "../src/index.js";
 
-const here = new URL(location.href);
-const params = here.searchParams;
-const variant = ["bar", "card", "inline"].includes(params.get("variant")) ? params.get("variant") : "bar";
+const params = new URLSearchParams(location.search);
+const variant = ["modal", "bar", "card", "inline"].includes(params.get("variant")) ? params.get("variant") : "modal";
 const theme = ["light", "dark", "auto"].includes(params.get("theme")) ? params.get("theme") : "light";
 const locale = params.get("locale") === "pl" ? "pl" : "en";
 const storageKey = "consent-banner-demo";
@@ -29,14 +28,13 @@ const purposes = {
   },
 }[locale];
 
-here.hash = "demo-policy";
 initConsentBanner({
   variant,
   theme,
   locale,
   revision: "demo-v1",
   storageKey,
-  policyUrl: here.href,
+  policyUrl: "#demo-policy",
   mount: document.querySelector("#inline-slot"),
   categories: [
     {

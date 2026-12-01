@@ -5,6 +5,46 @@ const dialog = page => page.getByRole("dialog", { name: "Cookie settings" });
 const savedChoice = page => page.evaluate(() => JSON.parse(localStorage.getItem("consent-banner-demo")));
 const settingsButton = page => page.locator(".cb-reopen");
 
+test("requires a choice in the centered modal and exposes policy without saving one", async ({ page }) => {
+  for (const viewport of [{ width: 1280, height: 800 }, { width: 320, height: 620 }]) {
+    await page.setViewportSize(viewport);
+    await page.goto("/examples/?theme=light");
+    const prompt = page.getByRole("dialog", { name: "Cookies and privacy" });
+    await expect(prompt).toBeVisible();
+    await expect(prompt.getByRole("heading")).toBeFocused();
+    const box = await prompt.boundingBox();
+    expect(Math.abs(box.x + box.width / 2 - viewport.width / 2)).toBeLessThan(2);
+    expect(Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThan(2);
+    expect(await prompt.evaluate(node => getComputedStyle(node, "::backdrop").backgroundColor))
+      .not.toBe("rgba(0, 0, 0, 0)");
+    await page.mouse.click(1, 1);
+    await page.keyboard.press("Escape");
+    await expect(prompt).toBeVisible();
+    expect(await page.locator("[data-consent-settings]").evaluate(node => {
+      node.focus();
+      return document.activeElement === node;
+    })).toBe(false);
+
+    const settings = prompt.getByRole("button", { name: "Settings" });
+    await settings.click();
+    await expect(dialog(page)).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(settings).toBeFocused();
+    await expect(prompt).toBeVisible();
+    expect(await savedChoice(page)).toBeNull();
+
+    await prompt.getByRole("link", { name: "Cookie policy" }).click();
+    await expect(page).toHaveURL(/#demo-policy$/);
+    await expect(prompt).toBeHidden();
+    await expect(page.getByRole("heading", { name: "Demo cookie policy" })).toBeVisible();
+    expect(await savedChoice(page)).toBeNull();
+    await page.goBack();
+    await expect(prompt).toBeVisible();
+  }
+  await banner(page).getByRole("button", { name: "Reject all" }).click();
+  await expect(page.getByRole("heading", { name: "Optional services" })).toBeVisible();
+});
+
 test("blocks both optional requests before a choice, and remembers refusal", async ({ page }) => {
   const requests = [];
   page.on("request", request => {
@@ -15,7 +55,6 @@ test("blocks both optional requests before a choice, and remembers refusal", asy
   await expect(banner(page).getByRole("button", { name: "Reject all" })).toBeVisible();
   await expect(banner(page).getByRole("button", { name: "Accept all" })).toBeVisible();
   await expect(banner(page).getByText(/Analytics and Embedded media/)).toBeVisible();
-  await page.getByRole("heading", { name: "Optional services" }).click();
   expect(await savedChoice(page)).toBeNull();
   await banner(page).getByRole("button", { name: "Reject all" }).click();
   await expect(settingsButton(page)).toBeFocused();

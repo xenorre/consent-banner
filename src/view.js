@@ -21,12 +21,20 @@ export function renderBanner({ categories, copy, locale, policyUrl, theme, varia
   root.lang = locale;
 
   const widget = element("div", "widget");
-  const banner = element("section", "banner");
+  const modal = variant === "modal";
+  const banner = element(modal ? "dialog" : "section", "banner");
   const title = element("h2", "", copy.title);
   title.id = "consent-banner-title";
   banner.setAttribute("aria-labelledby", title.id);
+  if (modal) {
+    banner.setAttribute("closedby", "none");
+    title.tabIndex = -1;
+    title.setAttribute("autofocus", "");
+    banner.setAttribute("aria-describedby", "consent-banner-summary consent-banner-purposes");
+  }
   const purposeNames = new Intl.ListFormat(locale).format(categories.map(category => category.label));
   const purposes = element("p", "purposes");
+  purposes.id = "consent-banner-purposes";
   purposes.append(element("strong", "", copy.purposes + ": "), purposeNames);
 
   function policyLink() {
@@ -38,14 +46,28 @@ export function renderBanner({ categories, copy, locale, policyUrl, theme, varia
   const firstActions = element("div", "actions");
   const reject = button(copy.reject, "choice", "reject");
   firstActions.append(reject, button(copy.accept, "choice", "accept"));
-  const others = element("div", "secondary");
-  const settings = button(copy.settings, "link", "settings");
-  others.append(settings, policyLink());
+  const settings = button(copy.settings, modal ? "choice" : "link", "settings");
+  if (modal) settings.classList.add("cb-customize");
+  const bannerPolicy = policyLink();
   const bannerCopy = element("div", "copy");
-  bannerCopy.append(title, element("p", "", copy.summary), purposes);
+  const summary = element("p", "", copy.summary);
+  summary.id = "consent-banner-summary";
   const bannerControls = element("div", "controls");
-  bannerControls.append(firstActions, others);
-  banner.append(bannerCopy, bannerControls);
+
+  if (modal) {
+    const bannerHeader = element("header", "modal-header");
+    bannerHeader.append(title);
+    firstActions.append(settings);
+    bannerCopy.append(summary, purposes);
+    bannerControls.append(firstActions, bannerPolicy);
+    banner.append(bannerHeader, bannerCopy, bannerControls);
+  } else {
+    const secondary = element("div", "secondary");
+    secondary.append(settings, bannerPolicy);
+    bannerCopy.append(title, summary, purposes);
+    bannerControls.append(firstActions, secondary);
+    banner.append(bannerCopy, bannerControls);
+  }
 
   const reopen = button(copy.reopen, "reopen", "settings");
   const status = element("p", "status");
@@ -93,8 +115,15 @@ export function renderBanner({ categories, copy, locale, policyUrl, theme, varia
   const dialogActions = element("div", "actions");
   dialogActions.append(button(copy.reject, "choice", "reject"), button(copy.save, "choice", "save"));
   const dialogPolicy = policyLink();
-  dialog.append(header, intro, list, dialogPolicy, dialogActions);
-  widget.append(banner, reopen, status);
-  root.append(widget, dialog);
-  return { root, banner, reopen, settings, dialog, dialogPolicy, inputs, status };
+  const dialogBody = element("div", "dialog-body");
+  const dialogFooter = element("footer", "dialog-footer");
+  dialogBody.append(intro, list);
+  dialogFooter.append(dialogActions, dialogPolicy);
+  dialog.append(header, dialogBody, dialogFooter);
+  if (!modal) widget.append(banner);
+  widget.append(reopen, status);
+  root.append(widget);
+  if (modal) root.append(banner);
+  root.append(dialog);
+  return { root, banner, bannerPolicy, reopen, settings, dialog, dialogPolicy, inputs, status };
 }

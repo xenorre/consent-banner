@@ -6,7 +6,7 @@ let mounted = false;
 
 function validate(config) {
   const { categories, revision, storageKey = "consent-banner", maxAgeDays = 180,
-    theme = "auto", variant = "bar" } = config;
+    theme = "auto", variant = "modal" } = config;
   if (!Array.isArray(categories)) throw new TypeError("Set categories to an array of optional purposes.");
   if (typeof revision !== "string" || !revision.trim()) throw new TypeError("A consent revision is required.");
   if (typeof storageKey !== "string" || !storageKey.trim()) throw new TypeError("Invalid storage key.");
@@ -14,7 +14,7 @@ function validate(config) {
   if (!Number.isSafeInteger(maxAgeDays) || maxAgeDays < 1 || !Number.isSafeInteger(Date.now() + maxAge)) {
     throw new TypeError("maxAgeDays must be a positive whole number of days.");
   }
-  if (!["auto", "light", "dark"].includes(theme) || !["bar", "card", "inline"].includes(variant)) {
+  if (!["auto", "light", "dark"].includes(theme) || !["modal", "bar", "card", "inline"].includes(variant)) {
     throw new TypeError("Unknown consent banner theme or layout.");
   }
   const ids = new Set();
@@ -52,6 +52,12 @@ export function initConsentBanner(config) {
   }
   const policyUrl = new URL(config.policyUrl, document.baseURI);
   if (!["https:", "http:"].includes(policyUrl.protocol)) throw new TypeError("Invalid cookie policy URL.");
+  const modal = variant === "modal";
+  const fragmentOnly = config.policyUrl.trim().startsWith("#");
+  const normalizePath = path => path.replace(/\/+$/, "");
+  const onPolicyRoute = () => policyUrl.origin === location.origin &&
+    normalizePath(policyUrl.pathname) === normalizePath(location.pathname) &&
+    (!fragmentOnly || policyUrl.hash === location.hash);
   const view = renderBanner({ categories, copy, locale, policyUrl: policyUrl.href, theme, variant });
   const stopListening = new AbortController();
   const listen = { signal: stopListening.signal };
@@ -124,12 +130,26 @@ export function initConsentBanner(config) {
     }
   }
 
+  function renderPrompt() {
+    const policyVisible = modal && onPolicyRoute();
+    const prompt = !decision && !policyVisible;
+
+    if (modal) {
+      if (prompt && view.status.parentElement !== view.banner) view.banner.append(view.status);
+      if (!prompt && view.status.parentElement === view.banner) view.reopen.after(view.status);
+      if (prompt && !view.banner.open && !view.dialog.open) view.banner.showModal();
+      else if (!prompt && view.banner.open) view.banner.close();
+    } else {
+      view.banner.hidden = !prompt;
+    }
+    view.reopen.hidden = prompt;
+    view.root.toggleAttribute("data-decided", !prompt);
+  }
+
   function apply(next, { initial = false, canReload = true, notify } = {}) {
     const previous = decision;
     decision = next;
-    view.banner.hidden = Boolean(next);
-    view.reopen.hidden = !next;
-    view.root.toggleAttribute("data-decided", Boolean(next));
+    renderPrompt();
     updateInputs();
     scheduleExpiry();
 
@@ -187,8 +207,7 @@ export function initConsentBanner(config) {
     view.dialog.showModal();
   }
 
-  function choose(action) {
-    const fromBanner = view.banner.contains(document.activeElement);
+  function choose(action, fromBanner) {
     const choices = Object.fromEntries(ids.map(id => [
       id, action === "accept" || (action === "save" && view.inputs.get(id).checked),
     ]));
@@ -219,7 +238,7 @@ export function initConsentBanner(config) {
       canReload,
       notify: () => {
         if (view.dialog.open) view.dialog.close();
-        else if (fromBanner) view.reopen.focus();
+        else if (fromBanner) view.reopen.focus({ preventScroll: true });
         view.status.textContent = status;
         try {
           config.onDecision?.(record, { action, persisted: !volatile });
@@ -230,10 +249,16 @@ export function initConsentBanner(config) {
     });
   }
 
+  if (modal) {
+    view.banner.addEventListener("cancel", event => event.preventDefault(), listen);
+    window.addEventListener("hashchange", renderPrompt, listen);
+  }
+
   view.dialog.addEventListener("close", () => {
     if (view.dialog.open) return;
     if (!followPolicy) {
-      if (opener?.isConnected && !opener.closest("[hidden]")) opener.focus();
+      renderPrompt();
+      if (opener?.isConnected && opener.getClientRects().length) opener.focus({ preventScroll: true });
       else if (!view.reopen.hidden) view.reopen.focus();
       else view.settings.focus();
     }
@@ -241,14 +266,20 @@ export function initConsentBanner(config) {
     opener = null;
   }, listen);
 
-  view.dialogPolicy.addEventListener("click", event => {
+  function followPolicyLink(event) {
     if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey &&
         policyUrl.hash && policyUrl.origin === location.origin &&
         policyUrl.pathname === location.pathname && policyUrl.search === location.search) {
-      followPolicy = true;
-      view.dialog.close();
+      if (view.dialog.open) {
+        followPolicy = true;
+        view.dialog.close();
+      }
+      if (modal && view.banner.open) view.banner.close();
     }
-  }, listen);
+  }
+
+  view.dialogPolicy.addEventListener("click", followPolicyLink, listen);
+  if (modal) view.bannerPolicy.addEventListener("click", followPolicyLink, listen);
 
   document.addEventListener("click", event => {
     const target = event.target instanceof Element
@@ -263,7 +294,7 @@ export function initConsentBanner(config) {
     const action = target.dataset.cbAction;
     if (action === "settings") openSettings();
     else if (action === "close") view.dialog.close();
-    else choose(action);
+    else choose(action, view.banner.contains(target));
   }, listen);
 
   window.addEventListener("storage", event => {
@@ -300,6 +331,7 @@ export function initConsentBanner(config) {
         if (run) stopPurpose(category, run);
       }
       if (view.dialog.open) view.dialog.close();
+      if (modal && view.banner.open) view.banner.close();
       view.root.remove();
       mounted = false;
     },
